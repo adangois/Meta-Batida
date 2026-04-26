@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashLucro - Precisão Total</title>
+    <style>
+        :root {
+            --bg: #030712;
+            --card: #111827;
+            --primary: #22d3ee;
+            --accent: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text: #f9fafb;
+            --border: #1f2937;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding-bottom: 90px;
+        }
+
+        .container { max-width: 450px; margin: auto; padding: 20px; }
+
+        /* Card Principal */
+        .balance-card {
+            background: linear-gradient(135deg, #0891b2 0%, #1e40af 100%);
+            padding: 25px;
+            border-radius: 24px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+
+        .balance-val { font-size: 2.2rem; font-weight: 900; margin: 5px 0; }
+
+        /* Lista de Apps */
+        .app-item {
+            background: var(--card);
+            padding: 18px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        /* Modais */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 20px;
+            background: var(--card);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-body { padding: 20px; flex: 1; overflow-y: auto; }
+
+        /* PAINEL DE SOMAS INDIVIDUAIS */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+        .stat-box {
+            background: #1f2937;
+            padding: 12px 5px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #374151;
+        }
+        .stat-box span { font-size: 0.6rem; color: #94a3b8; text-transform: uppercase; font-weight: bold; }
+        .stat-box b { display: block; font-size: 0.85rem; color: var(--primary); margin-top: 5px; }
+
+        /* Histórico */
+        .day-group { 
+            margin-bottom: 15px; border-left: 3px solid var(--accent); 
+            padding-left: 15px; background: rgba(255,255,255,0.02);
+            border-radius: 0 10px 10px 0; padding-top: 10px; padding-bottom: 5px;
+        }
+        .day-title { font-size: 0.8rem; font-weight: 800; color: var(--accent); margin-bottom: 5px; }
+        .entry { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #1a2234; }
+
+        /* Nav Inferior */
+        .nav {
+            position: fixed; bottom: 0; width: 100%; height: 70px;
+            background: #111827; display: flex; justify-content: space-around; align-items: center;
+            border-top: 1px solid var(--border);
+            z-index: 900;
+        }
+        .nav-item { color: #6b7280; font-size: 0.8rem; font-weight: bold; border: none; background: none; cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--primary); }
+
+        .btn-plus {
+            width: 60px; height: 60px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 50%;
+            border: 4px solid var(--bg);
+            margin-top: -45px;
+            display: flex; align-items: center; justify-content: center;
+            color: #030712; font-size: 2rem; font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+
+        input, select, .btn-action {
+            width: 100%; padding: 15px; border-radius: 12px; margin-top: 10px;
+            background: #1f2937; border: 1px solid #374151; color: white; box-sizing: border-box;
+        }
+        .btn-action { background: var(--primary); color: #030712; font-weight: 800; border: none; cursor: pointer; }
+
+        .view { display: none; }
+        .view.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="v-home" class="view active">
+        <div class="balance-card">
+            <div style="font-size: 0.75rem; font-weight: 700; opacity: 0.8;">LUCRO LÍQUIDO GERAL (MÊS)</div>
+            <div id="main-total" class="balance-val">R$ 0,00</div>
+        </div>
+        <h4 style="color: #6b7280; margin-bottom: 15px; letter-spacing: 1px;">TOTAL POR PLATAFORMA</h4>
+        <div id="app-list"></div>
+    </div>
+
+    <div id="v-cfg" class="view">
+        <div style="background: var(--card); padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
+            <h3>Gerenciar Apps</h3>
+            <input type="text" id="new-app-name" placeholder="Nome do Aplicativo">
+            <button class="btn-action" onclick="addApp()">+ Adicionar Novo</button>
+            <div id="cfg-apps" style="margin-top: 20px;"></div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-add" class="modal">
+    <div class="modal-header">
+        <h2>Novo Lançamento</h2>
+        <button onclick="fecharModal('modal-add')" style="background:#1f2937; border:none; color:white; width:40px; height:40px; border-radius:50%; cursor:pointer;">✕</button>
+    </div>
+    <div class="modal-body">
+        <label>Data:</label>
+        <input type="date" id="in-data">
+        <select id="in-tipo">
+            <option value="ganho">💰 Ganho (Entrada)</option>
+            <option value="gasto">⛽ Despesa (Saída)</option>
+        </select>
+        <label>Qual App?</label>
+        <select id="in-app-list"></select>
+        <input type="number" id="in-val" placeholder="Valor R$ 0,00" step="0.01">
+        <button class="btn-action" onclick="salvar()">Salvar no Histórico</button>
+    </div>
+</div>
+
+<div id="modal-view" class="modal">
+    <div class="modal-header">
+        <h2 id="modal-title" style="margin:0; color: var(--primary);">NOME</h2>
+        <button onclick="fecharModal('modal-view')" style="background:#1f2937; border:none; color:white; width:40px; height:40px; border-radius:50%; cursor:pointer;">✕</button>
+    </div>
+    <div class="modal-body">
+        <div class="stats-grid">
+            <div class="stat-box"><span>Hoje</span><b id="stat-dia">R$ 0</b></div>
+            <div class="stat-box"><span>7 Dias</span><b id="stat-semana">R$ 0</b></div>
+            <div class="stat-box"><span>Mês</span><b id="stat-mes">R$ 0</b></div>
+        </div>
+        <div id="modal-list"></div>
+    </div>
+</div>
+
+<nav class="nav">
+    <button class="nav-item active" id="btn-tab-home" onclick="tab('home')">Início</button>
+    <div class="btn-plus" onclick="abrirModalAdd()">+</div>
+    <button class="nav-item" id="btn-tab-cfg" onclick="tab('cfg')">Apps</button>
+</nav>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('fl_v_precise_db')) || [];
+    let apps = JSON.parse(localStorage.getItem('fl_v_precise_apps')) || ['iFood', 'Uber'];
+
+    document.getElementById('in-data').valueAsDate = new Date();
+
+    function tab(name) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        document.getElementById('v-'+name).classList.add('active');
+        document.getElementById('btn-tab-'+name).classList.add('active');
+        if(name === 'home') renderHome();
+        renderAppsUI();
+    }
+
+    function renderAppsUI() {
+        const sel = document.getElementById('in-app-list');
+        const cfg = document.getElementById('cfg-apps');
+        sel.innerHTML = ""; cfg.innerHTML = "";
+        apps.sort().forEach((a, i) => {
+            sel.innerHTML += `<option value="${a}">${a}</option>`;
+            cfg.innerHTML += `<div style="display:flex; justify-content:space-between; padding:12px; border-bottom:1px solid #1f2937;">
+                <span>${a}</span><span onclick="delApp('${a}')" style="color:var(--danger); cursor:pointer;">Remover</span>
+            </div>`;
+        });
+    }
+
+    function abrirModalAdd() { renderAppsUI(); document.getElementById('modal-add').style.display = 'flex'; }
+    function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function addApp() {
+        const n = document.getElementById('new-app-name').value;
+        if(n && !apps.includes(n)) { apps.push(n); localStorage.setItem('fl_v_precise_apps', JSON.stringify(apps)); renderAppsUI(); document.getElementById('new-app-name').value=""; }
+    }
+
+    function delApp(nome) { apps = apps.filter(a => a !== nome); localStorage.setItem('fl_v_precise_apps', JSON.stringify(apps)); renderAppsUI(); }
+
+    function salvar() {
+        const val = parseFloat(document.getElementById('in-val').value);
+        if(!val) return;
+        db.push({ d: document.getElementById('in-data').value, t: document.getElementById('in-tipo').value, a: document.getElementById('in-app-list').value, v: val });
+        db.sort((a, b) => new Date(a.d) - new Date(b.d));
+        localStorage.setItem('fl_v_precise_db', JSON.stringify(db));
+        document.getElementById('in-val').value = "";
+        fecharModal('modal-add');
+        renderHome();
+    }
+
+    function renderHome() {
+        const mesAtual = new Date().getMonth();
+        let liquidoGeral = 0;
+        let totaisApp = {};
+
+        db.forEach(r => {
+            const dataR = new Date(r.d + "T00:00:00");
+            if(dataR.getMonth() === mesAtual) {
+                const val = r.t === 'ganho' ? r.v : -r.v;
+                liquidoGeral += val;
+                totaisApp[r.a] = (totaisApp[r.a] || 0) + val;
+            }
+        });
+
+        document.getElementById('main-total').innerText = `R$ ${liquidoGeral.toFixed(2)}`;
+        const list = document.getElementById('app-list');
+        list.innerHTML = "";
+
+        apps.sort().forEach(app => {
+            const saldo = totaisApp[app] || 0;
+            list.innerHTML += `<div class="app-item" onclick="verDetalhes('${app}')">
+                <b>${app}</b><div style="font-weight: 800; color: ${saldo >= 0 ? 'var(--success)' : 'var(--danger)'}">R$ ${saldo.toFixed(2)}</div>
+            </div>`;
+        });
+    }
+
+    function verDetalhes(appNome) {
+        document.getElementById('modal-title').innerText = appNome;
+        const modalList = document.getElementById('modal-list');
+        modalList.innerHTML = "";
+
+        const hojeStr = new Date().toISOString().split('T')[0];
+        const hojeDate = new Date(hojeStr + "T00:00:00");
+        
+        // Define o limite de 7 dias atrás
+        const limiteSemana = new Date(hojeDate);
+        limiteSemana.setDate(hojeDate.getDate() - 7);
+
+        const mesAtual = hojeDate.getMonth();
+
+        let somaDia = 0, somaSemana = 0, somaMes = 0;
+
+        const historico = db.filter(r => r.a === appNome);
+
+        let ultimaData = "";
+        historico.forEach(h => {
+            const dataReg = new Date(h.d + "T00:00:00");
+            const val = h.t === 'ganho' ? h.v : -h.v;
+
+            // Lógica de Soma Corrigida: Cada lançamento individual é processado
+            if(h.d === hojeStr) somaDia += val;
+            if(dataReg >= limiteSemana) somaSemana += val;
+            if(dataReg.getMonth() === mesAtual) somaMes += val;
+
+            // Renderizar na Lista Organizada
+            const dataBr = h.d.split('-').reverse().join('/');
+            if (dataBr !== ultimaData) {
+                const group = document.createElement('div');
+                group.className = 'day-group';
+                group.innerHTML = `<div class="day-title">${dataBr}</div>`;
+                modalList.appendChild(group);
+                ultimaData = dataBr;
+            }
+            const row = document.createElement('div');
+            row.className = 'entry';
+            row.innerHTML = `<span>${h.t === 'ganho' ? 'Ganho' : 'Gasto'}</span><span style="color:${h.t === 'ganho' ? 'var(--success)' : 'var(--danger)'}; font-weight:bold;">${h.t === 'ganho' ? '+' : '-'} R$ ${h.v.toFixed(2)}</span>`;
+            modalList.lastChild.appendChild(row);
+        });
+
+        document.getElementById('stat-dia').innerText = `R$ ${somaDia.toFixed(2)}`;
+        document.getElementById('stat-semana').innerText = `R$ ${somaSemana.toFixed(2)}`;
+        document.getElementById('stat-mes').innerText = `R$ ${somaMes.toFixed(2)}`;
+
+        document.getElementById('modal-view').style.display = 'flex';
+    }
+
+    renderAppsUI();
+    renderHome();
+</script>
+</body>
+</html>
